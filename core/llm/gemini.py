@@ -9,7 +9,8 @@ from google.genai import Client, errors, types
 from langfuse import get_client, observe
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
-from app.observability import ObservationType
+from core.llm.client import LLMClient
+from core.observability import ObservationType
 
 _TRANSIENT_CODES = {429, 500, 502, 503, 504}
 
@@ -18,10 +19,11 @@ def _is_transient(exc: BaseException) -> bool:
     return isinstance(exc, errors.APIError) and exc.code in _TRANSIENT_CODES
 
 
-class GeminiClient:
+class GeminiClient(LLMClient):
     """The google-genai client is created lazily on first generate() -- and
     the missing-API-key error raised there -- so the app boots without a key
-    and only the LLM-dependent endpoint needs one."""
+    and only the LLM-dependent endpoint needs one. Subclasses the LLMClient
+    Protocol explicitly so the type checker verifies conformance here."""
 
     def __init__(self, api_key: str, model: str) -> None:
         self._api_key = api_key

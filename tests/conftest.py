@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.models import ApplicationRecord, ExtractedField, ExtractedFields
+from agent.models import ApplicationRecord, ExtractedField, ExtractedFields
 
 
 def application() -> ApplicationRecord:

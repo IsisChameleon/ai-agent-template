@@ -14,11 +14,11 @@ from langfuse import observe
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from app.llm.client import LLMClient
-from app.llm.structured import generate_structured
-from app.models import ApplicationRecord, Decision, Discrepancy, ExtractedFields
-from app.observability import ObservationType
-from app.rules import find_discrepancies, lowest_confidence
+from agent.models import ApplicationRecord, Decision, Discrepancy, ExtractedFields
+from agent.rules import find_discrepancies, lowest_confidence
+from core.llm.client import LLMClient
+from core.llm.structured import generate_structured
+from core.observability import ObservationType
 
 _SYSTEM = (
     "You verify loan documents. Extract the requested fields from the document "

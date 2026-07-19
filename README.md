@@ -5,9 +5,9 @@ document text, deterministic rules compare them with the application record,
 and anything uncertain or mismatched routes to a human reviewer.
 
 > **Template note (delete this block):** this repo is a take-home starter.
-> Adapt in this order: (1) rename the domain models in `app/models.py`,
-> (2) rewrite the prompt in `app/graph/review_graph.py`, (3) adjust the rules
-> in `app/rules.py`, (4) extend `evals/golden/*.jsonl`. Everything else
+> Adapt in this order: (1) rename the domain models in `agent/models.py`,
+> (2) rewrite the prompt in `agent/graph.py`, (3) adjust the rules in
+> `agent/rules.py`, (4) extend `evals/golden/*.jsonl`. Everything else
 > (adapters, retries, tracing, tests, eval harness) carries over unchanged.
 > If real RAG is needed, swap `InMemoryRetriever` for a ChromaDB/pgvector
 > adapter behind the same `Retriever` protocol.
@@ -20,9 +20,11 @@ uv run pytest                                  # all offline, no API key needed
 uv run python -m evals.run_review_eval --fake  # offline harness/rules eval
 uv run python -m evals.run_retrieval_eval      # retrieval recall@5 / MRR
 
-cp .env.example .env                           # add GOOGLE_API_KEY (+ Langfuse keys)
-uv run uvicorn app.main:app --reload
-curl -s localhost:8000/review -X POST -H 'content-type: application/json' -d '{
+cp .env.example .env                           # add GOOGLE_API_KEY
+docker compose up                              # API on http://localhost:8060
+docker compose --profile langfuse up           # + self-hosted Langfuse on :3060
+
+curl -s localhost:8060/review -X POST -H 'content-type: application/json' -d '{
   "application": {"applicant_name": "Jane Citizen", "annual_income": 85000, "employer": "Acme Pty Ltd"},
   "document_text": "PAYSLIP\nEmployee: Jane Citizen\nEmployer: Acme Pty Ltd\nAnnual salary: $85,000"
 }'
@@ -30,42 +32,49 @@ curl -s localhost:8000/review -X POST -H 'content-type: application/json' -d '{
 uv run python -m evals.run_review_eval         # real-LLM eval (needs the key)
 ```
 
-With Langfuse keys in `.env`, every request appears as a trace:
+## Langfuse
+
+`docker compose --profile langfuse up` boots the self-hosted stack and
+auto-provisions a project with the fixed dev key pair from `.env.example` —
+zero clicking. UI at http://localhost:3060 (demo@example.com /
+demopassword). Every request then appears as a trace:
 `review` (agent) → `extract` (chain) → `gemini-generate` (generation, with
 token usage) → `compare` (chain). Retried transient failures show as repeated
-generations under the same trace.
+generations under the same trace. Without keys the SDK disables itself and
+the `@observe` decorators are no-ops.
 
 ## Architecture
 
-Ports & adapters. The LLM is a `Protocol` (`app/llm/client.py`) with a real
-Gemini adapter (`gemini.py`: lazy client, tenacity retries on 429/5xx,
-Langfuse generation spans) and a scriptable fake (`fake.py`) used by every
-test and the offline eval. Structured output is provider-agnostic
-(`structured.py`): prompt for JSON against the Pydantic schema, validate,
-re-ask once with the validation error, then fail loudly.
+Ports & adapters. The LLM is a `Protocol` (`core/llm/client.py`) with a real
+Gemini adapter (`core/llm/gemini.py`: lazy client, tenacity retries on
+429/5xx, Langfuse generation spans) and a scriptable fake (`tests/fakes.py`)
+used by every test and the offline eval. Structured output is
+provider-agnostic (`core/llm/structured.py`): prompt for JSON against the
+Pydantic schema, validate, re-ask once with the validation error, then fail
+loudly.
 
-The workflow is a LangGraph graph (`app/graph/review_graph.py`):
+The workflow is a LangGraph graph (`agent/graph.py`):
 
 ```
 extract (LLM) ──> compare (deterministic rules) ──┬─> auto_approve
                                                   └─> human_review   (discrepancy OR low confidence)
 ```
 
-The LLM only extracts; the decision is plain code (`app/rules.py`), so the
+The LLM only extracts; the decision is plain code (`agent/rules.py`), so the
 routing boundary is testable and auditable without a model.
 
 ```
-app/
-  models.py        domain + API schemas (start here when adapting)
-  settings.py      pydantic-settings composition config
-  rules.py         deterministic comparison + confidence policy
-  llm/             port, Gemini adapter, fake, structured-output retry
-  graph/           the LangGraph workflow
-  retrieval.py     Retriever port + in-memory adapter (for the RAG eval pattern)
-  main.py          FastAPI composition root
-evals/             golden datasets + review/retrieval eval runners
-tests/             offline tests (FakeLLM, TestClient)
+core/            shared infra: settings, observability, LLM port + adapters
+agent/           the workflow: domain models, deterministic rules, LangGraph graph
+api/             HTTP surface: schemas, composition root (container.py), FastAPI app
+rag/             Retriever port + in-memory adapter (for the RAG eval pattern)
+evals/           golden datasets + review/retrieval eval runners
+tests/           offline tests; fakes.py holds FakeLLM + build_fake_container
 ```
+
+Composition follows the container pattern: `api/container.py` is the only
+place that knows concrete wiring; tests install `build_fake_container(...)`
+on `app.state.container` and the lifespan skips building the real one.
 
 ---
 

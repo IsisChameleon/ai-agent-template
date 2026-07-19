@@ -19,9 +19,11 @@ class Retriever(Protocol):
     def search(self, query: str, *, limit: int = 5) -> list[Chunk]: ...
 
 
-class InMemoryRetriever:
+class InMemoryRetriever(Retriever):
     """Scores by naive term overlap with the query -- enough to make ranking
-    observable and the eval harness real."""
+    observable and the eval harness real. Subclasses the Retriever Protocol
+    explicitly so the type checker verifies conformance here, not at first
+    use site."""
 
     def __init__(self, chunks: list[Chunk]) -> None:
         self._chunks = chunks

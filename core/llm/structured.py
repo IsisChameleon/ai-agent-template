@@ -11,7 +11,7 @@ import json
 
 from pydantic import BaseModel, ValidationError
 
-from app.llm.client import LLMClient
+from core.llm.client import LLMClient
 
 
 class LLMParseError(Exception):

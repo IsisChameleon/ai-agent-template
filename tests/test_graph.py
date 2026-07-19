@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from app.graph.review_graph import build_review_graph, initial_state
-from app.llm.fake import FakeLLM
-from app.models import Decision
+from agent.graph import build_review_graph, initial_state
+from agent.models import Decision
 from tests.conftest import application, extracted_json
+from tests.fakes import FakeLLM
 
 
 def run(llm: FakeLLM, threshold: float = 0.7):

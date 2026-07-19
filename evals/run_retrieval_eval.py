@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.retrieval import Chunk, InMemoryRetriever
+from rag.retrieval import Chunk, InMemoryRetriever
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 K = 5

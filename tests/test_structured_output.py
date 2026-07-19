@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.llm.fake import FakeLLM
-from app.llm.structured import LLMParseError, generate_structured
-from app.models import ExtractedFields
+from agent.models import ExtractedFields
+from core.llm.structured import LLMParseError, generate_structured
 from tests.conftest import extracted_json
+from tests.fakes import FakeLLM
 
 
 def call(llm: FakeLLM) -> ExtractedFields:

@@ -2,25 +2,24 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.graph.review_graph import build_review_graph
-from app.llm.fake import FakeLLM
-from app.main import app
+from api.main import app
 from tests.conftest import extracted_json
+from tests.fakes import build_fake_container
 
 
-def client(llm: FakeLLM) -> TestClient:
-    # Installing the graph before startup means the lifespan skips building
-    # the real Gemini-backed one.
-    app.state.graph = build_review_graph(llm)
+def client(llm_responses: list[str]) -> TestClient:
+    # Installing the container before startup means the lifespan skips
+    # building the real Gemini-backed one.
+    app.state.container = build_fake_container(llm_responses=llm_responses)
     return TestClient(app)
 
 
 def test_health():
-    assert client(FakeLLM([extracted_json()])).get("/health").json() == {"status": "ok"}
+    assert client([extracted_json()]).get("/health").json() == {"status": "ok"}
 
 
 def test_review_happy_path():
-    response = client(FakeLLM([extracted_json()])).post(
+    response = client([extracted_json()]).post(
         "/review",
         json={
             "application": {
@@ -38,7 +37,7 @@ def test_review_happy_path():
 
 
 def test_review_discrepancy_reported():
-    response = client(FakeLLM([extracted_json(employer="Globex Corp")])).post(
+    response = client([extracted_json(employer="Globex Corp")]).post(
         "/review",
         json={
             "application": {
@@ -54,7 +53,7 @@ def test_review_discrepancy_reported():
 
 
 def test_validation_error_is_422():
-    response = client(FakeLLM([extracted_json()])).post(
+    response = client([extracted_json()]).post(
         "/review", json={"application": {"applicant_name": "x"}, "document_text": "y"}
     )
     assert response.status_code == 422

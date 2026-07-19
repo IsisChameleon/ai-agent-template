@@ -15,10 +15,10 @@ import argparse
 import json
 from pathlib import Path
 
-from app.graph.review_graph import build_review_graph, initial_state
-from app.llm.fake import FakeLLM
-from app.models import ApplicationRecord, ExtractedField, ExtractedFields
-from app.rules import _norm_amount, _norm_text
+from agent.graph import build_review_graph, initial_state
+from agent.models import ApplicationRecord, ExtractedField, ExtractedFields
+from agent.rules import _norm_amount, _norm_text
+from tests.fakes import FakeLLM
 
 GOLDEN = Path(__file__).parent / "golden" / "review.jsonl"
 _NORMS = {"applicant_name": _norm_text, "annual_income": _norm_amount, "employer": _norm_text}
@@ -43,8 +43,8 @@ def main() -> None:
 
     real_llm = None
     if not args.fake:
-        from app.llm.gemini import GeminiClient
-        from app.settings import Settings
+        from core.llm.gemini import GeminiClient
+        from core.settings import Settings
 
         settings = Settings()
         real_llm = GeminiClient(settings.google_api_key, settings.llm_model)

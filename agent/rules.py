@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from app.models import ApplicationRecord, Discrepancy, ExtractedFields
+from agent.models import ApplicationRecord, Discrepancy, ExtractedFields
 
 
 def _norm_text(value: str) -> str:
