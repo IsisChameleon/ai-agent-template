@@ -15,7 +15,7 @@ import argparse
 import json
 from pathlib import Path
 
-from agent.graph import build_review_graph, initial_state
+from agent.graph import build_graph, initial_state
 from agent.models import ApplicationRecord, ExtractedField, ExtractedFields
 from agent.rules import _norm_amount, _norm_text
 from tests.fakes import FakeLLM
@@ -41,13 +41,15 @@ def main() -> None:
     parser.add_argument("--fake", action="store_true", help="run offline with scripted LLM")
     args = parser.parse_args()
 
-    real_llm = None
+    # Real mode goes through the same composition root as the API
+    # (api/container.py) instead of hand-wiring an LLM client here, so the
+    # eval always uses whichever provider + confidence_threshold main.py
+    # actually serves -- no risk of the two drifting apart.
+    real_graph = None
     if not args.fake:
-        from core.llm.gemini import GeminiClient
-        from core.settings import Settings
+        from api.container import build_api_container
 
-        settings = Settings()
-        real_llm = GeminiClient(settings.google_api_key, settings.llm_model)
+        real_graph = build_api_container().review_graph
 
     cases = load_cases()
     decision_hits = 0
@@ -55,8 +57,7 @@ def main() -> None:
     field_total = 0
 
     for case in cases:
-        llm = real_llm if real_llm is not None else scripted_llm(case)
-        graph = build_review_graph(llm)
+        graph = real_graph if real_graph is not None else build_graph(scripted_llm(case))
         application = ApplicationRecord(**case["application"])
         final = graph.invoke(initial_state(application, case["document_text"]))
 

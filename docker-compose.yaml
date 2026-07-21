@@ -1,4 +1,4 @@
-name: ai-takehome-template-dev
+name: ai-agent-template-dev
 
 services:
   api:
@@ -21,8 +21,8 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
     ports:
-      - "${API_PORT:-8060}:8000"
-    command: sh -c "uv sync --frozen && uv run uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload"
+      - "${API_PORT:-8060}:8060"
+    command: sh -c "uv sync --frozen && uv run uvicorn api.main:app --host 0.0.0.0 --port 8060 --reload"
 
   # --- Langfuse (self-hosted observability), only started with:
   #       docker compose --profile langfuse up
@@ -93,8 +93,8 @@ services:
       # LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY in your .env.
       LANGFUSE_INIT_ORG_ID: default-org
       LANGFUSE_INIT_ORG_NAME: Default Org
-      LANGFUSE_INIT_PROJECT_ID: ai-takehome-template
-      LANGFUSE_INIT_PROJECT_NAME: ai-takehome-template
+      LANGFUSE_INIT_PROJECT_ID: ai-agent-template
+      LANGFUSE_INIT_PROJECT_NAME: ai-agent-template
       LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-1234567890
       LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-1234567890
       LANGFUSE_INIT_USER_EMAIL: demo@example.com

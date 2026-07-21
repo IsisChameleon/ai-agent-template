@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     to the classes that need them from the composition root in main.py."""
 
     google_api_key: str = ""
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash"
     confidence_threshold: float = 0.7
 
     # extra="ignore": .env also holds keys read directly by other libraries
