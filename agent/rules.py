@@ -20,6 +20,7 @@ def _norm_amount(value: str) -> str:
 def find_discrepancies(
     application: ApplicationRecord, extracted: ExtractedFields
 ) -> list[Discrepancy]:
+    """Compares the application with the data retrieved from the documents"""
     discrepancies: list[Discrepancy] = []
 
     checks = [
@@ -39,6 +40,4 @@ def find_discrepancies(
 
 
 def lowest_confidence(extracted: ExtractedFields) -> float:
-    return min(
-        getattr(extracted, name).confidence for name in ExtractedFields.model_fields
-    )
+    return min(getattr(extracted, name).confidence for name in ExtractedFields.model_fields)

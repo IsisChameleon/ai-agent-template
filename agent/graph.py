@@ -1,10 +1,9 @@
-"""The vertical slice as a LangGraph graph:
+"""The Graph
+()--> ()
 
-    extract (LLM) -> compare (deterministic rules) -> auto_approve | human_review
+1. Design the state
 
-The LLM only appears in `extract`; routing is plain code over its output, so
-the decision boundary is testable without a model. The graph builder takes the
-LLM through the port, so tests compile it with FakeLLM."""
+"""
 
 from __future__ import annotations
 
@@ -13,11 +12,11 @@ from typing import TypedDict
 from langfuse import observe
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from loguru import logger
 
 from agent.models import ApplicationRecord, Decision, Discrepancy, ExtractedFields
 from agent.rules import find_discrepancies, lowest_confidence
 from core.llm.client import LLMClient
-from core.llm.structured import generate_structured
 from core.observability import ObservationType
 
 _SYSTEM = (
@@ -37,7 +36,7 @@ class ReviewState(TypedDict):
     decision: Decision | None
 
 
-def build_review_graph(
+def build_graph(
     llm: LLMClient, *, confidence_threshold: float = 0.7
 ) -> CompiledStateGraph:
     @observe(as_type=ObservationType.CHAIN, name="extract")
@@ -46,10 +45,17 @@ def build_review_graph(
             "Extract applicant_name, annual_income and employer from this "
             f"document:\n\n{state['document_text']}"
         )
-        extracted = generate_structured(
-            llm, prompt, system=_SYSTEM, schema=ExtractedFields
-        )
+        try:
+            extracted = llm.generate_structured(prompt, system=_SYSTEM, schema=ExtractedFields)
+        except Exception:
+            # Non-retryable (transient errors are already retried inside the
+            # adapter): fail safe to a human rather than a 500.
+            logger.exception("extract failed; routing to human_review")
+            return {"extracted": None}
         return {"extracted": extracted}
+
+    def route_after_extract(state: ReviewState) -> str:
+        return "compare" if state["extracted"] is not None else "human_review"
 
     @observe(as_type=ObservationType.CHAIN, name="compare")
     def compare(state: ReviewState) -> dict:
@@ -75,7 +81,9 @@ def build_review_graph(
     graph.add_node("auto_approve", auto_approve)
     graph.add_node("human_review", human_review)
     graph.add_edge(START, "extract")
-    graph.add_edge("extract", "compare")
+    graph.add_conditional_edges(
+        "extract", route_after_extract, {"compare": "compare", "human_review": "human_review"}
+    )
     graph.add_conditional_edges(
         "compare", route, {"auto_approve": "auto_approve", "human_review": "human_review"}
     )

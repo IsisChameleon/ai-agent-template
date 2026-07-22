@@ -41,14 +41,3 @@ class Discrepancy(BaseModel):
     field: str
     declared: str
     found: str
-
-
-class ReviewRequest(BaseModel):
-    application: ApplicationRecord
-    document_text: str
-
-
-class ReviewResponse(BaseModel):
-    decision: Decision
-    extracted: ExtractedFields
-    discrepancies: list[Discrepancy]
